@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>JKSMUN XV Check-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+/* ============================================================
+   STEP 3 OF README: paste your Firebase web app config here.
+   (Firebase console > Project settings > General > Your apps)
+   This config is not a secret; access is controlled by
+   firestore.rules.
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCZq76Lp5yOh4PSF7jwtn-DcKCd-kn-U48",
+  authDomain: "jksmun-checkin.firebaseapp.com",
+  projectId: "jksmun-checkin",
+  appId: "1:1066954024192:web:44d33c6f10306d06beffe5"
+};
+</script>
+<style>
+:root{
+  --bg:#EEF2F5; --surface:#FFFFFF; --ink:#13202B; --muted:#5A6570; --line:#D5DDE3;
+  --navy:#12324F; --teal:#1E7A78; --teal-soft:#DDEFEE;
+  --ok:#1F7A45; --ok-soft:#E1F2E7; --warn:#9A6212; --warn-soft:#FBEFD9; --bad:#B42318; --bad-soft:#FBE4E1;
+  --font:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0F1720; --surface:#17222D; --ink:#E7EDF2; --muted:#9AA8B4; --line:#2A3946;
+  --navy:#9CC3E6; --teal:#5CC2BE; --teal-soft:#173634;
+  --ok:#5CCB8A; --ok-soft:#163323; --warn:#E7B35C; --warn-soft:#3A2C13; --bad:#F2877B; --bad-soft:#3F1C18; color-scheme:dark;}}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px 48px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.hdr{max-width:1040px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:19px;letter-spacing:-.01em;color:var(--navy)}
+.brand small{display:block;font-weight:500;font-size:12.5px;color:var(--muted);letter-spacing:0}
+.who{margin-left:auto;font-size:13px;color:var(--muted);text-align:right}
+.who b{color:var(--ink);font-weight:600}
+.linkbtn{border:0;background:none;color:var(--teal);font-weight:600;padding:0;text-decoration:underline}
+nav.tabs{display:flex;gap:4px;max-width:1040px;margin:0 auto;padding:0 12px;overflow-x:auto}
+nav.tabs button{border:0;background:none;padding:10px 12px 11px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--navy);border-color:var(--teal)}
+.count-pill{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--bad);color:#fff;font-size:12px;line-height:20px;text-align:center}
+.banner{margin:14px 0 0;padding:10px 14px;border-radius:8px;background:var(--warn-soft);color:var(--warn);font-size:14px}
+.banner.bad{background:var(--bad-soft);color:var(--bad)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;margin-top:18px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+h2{font-size:16px;margin:0 0 10px;font-weight:700}
+.muted{color:var(--muted)}
+.cam{position:relative;aspect-ratio:4/3;background:#0B1520;border-radius:8px;overflow:hidden}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam .reticle{position:absolute;inset:16%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.28);pointer-events:none}
+.cam .idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#D7E2EA;text-align:center;padding:20px}
+.btn{border:1px solid var(--line);background:var(--surface);padding:9px 14px;border-radius:8px;font-weight:600}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.small{padding:5px 10px;font-size:13px}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.55;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mt{margin-top:12px}
+select,input[type=search],input[type=date],input[type=email],input[type=password],input[type=text]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px}
+input[type=search]{width:100%}
+.room{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:10px;background:var(--teal-soft);margin-bottom:12px}
+.room label{font-weight:700;color:var(--teal)}
+.room select{flex:1;min-width:0}
+.verdict{border-radius:10px;padding:18px;border:2px solid var(--line);min-height:190px}
+.verdict.empty{display:flex;align-items:center;justify-content:center;color:var(--muted);text-align:center;border-style:dashed}
+.verdict.ok{background:var(--ok-soft);border-color:var(--ok)}
+.verdict.warn{background:var(--warn-soft);border-color:var(--warn)}
+.verdict.bad{background:var(--bad-soft);border-color:var(--bad)}
+.verdict .head{font-size:26px;font-weight:800;letter-spacing:-.015em;line-height:1.15}
+.verdict.ok .head{color:var(--ok)} .verdict.warn .head{color:var(--warn)} .verdict.bad .head{color:var(--bad)}
+.verdict .name{font-size:21px;font-weight:700;margin-top:10px}
+.verdict .meta{color:var(--muted);margin-top:2px}
+.verdict .detail{margin-top:10px;font-weight:500}
+.flash{animation:flash .45s ease-out}
+@keyframes flash{from{transform:scale(.97);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+.results{margin-top:8px;max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.results:empty{display:none}
+.res{display:flex;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.res:last-child{border-bottom:0}
+.res .t{flex:1;min-width:0}
+.res .t b{display:block;font-weight:600}
+.res .t span{font-size:13px;color:var(--muted)}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.feed li:last-child{border-bottom:0}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--ok)}
+.dot.warn{background:var(--warn)} .dot.bad{background:var(--bad)}
+.feed .time{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin:18px 0 6px;align-items:flex-end}
+.stat .v{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.stat .l{font-size:13px;color:var(--muted);margin-top:4px}
+.stat.bad .v{color:var(--bad)}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12.5px;color:var(--muted);font-weight:600}
+td.num{font-variant-numeric:tabular-nums;text-align:right}
+td select{padding:5px 8px}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--teal)}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--bg)}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:600;background:var(--line);color:var(--ink);white-space:nowrap}
+.tag.bad{background:var(--bad-soft);color:var(--bad)} .tag.warn{background:var(--warn-soft);color:var(--warn)} .tag.ok{background:var(--ok-soft);color:var(--ok)}
+.hidden{display:none!important}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+.role-chip{display:inline-block;margin-left:6px;padding:0 8px;border-radius:10px;background:var(--teal-soft);color:var(--teal);font-weight:600;font-size:12px}
+.gate{max-width:420px;margin:40px auto}
+.gate h2{font-size:22px;margin-bottom:6px}
+.field{display:flex;flex-direction:column;gap:4px;margin-top:12px}
+.field label{font-size:13px;font-weight:600}
+.field input,.field select{width:100%}
+.err{color:var(--bad);font-size:14px;margin-top:10px;min-height:1.2em}
+.err.good{color:var(--ok)}
+.roles-key{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:18px 0 4px}
+.roles-key div{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13.5px;background:var(--surface)}
+.roles-key b{display:block;font-size:14.5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hdr">
+    <div class="brand">JKSMUN XV<small>Delegate check-in and committee checks</small></div>
+    <div class="who hidden" id="whoBox"><div id="today"></div><div>Signed in as <b id="me"></b><span id="roleChip" class="role-chip"></span> <button class="linkbtn" id="signOut">Sign out</button></div></div>
+  </div>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="register" class="hidden">Daily registration</button>
+    <button role="tab" data-tab="spot" class="hidden">Committee spot check</button>
+    <button role="tab" data-tab="dash" class="hidden">Attendance</button>
+    <button role="tab" data-tab="alerts" class="hidden">Alerts<span id="alertCount" class="count-pill hidden">0</span></button>
+    <button role="tab" data-tab="manage" class="hidden">Manage access</button>
+  </nav>
+</header>
+
+<div class="wrap">
+  <div id="conn" class="banner hidden"></div>
+
+  <!-- SIGN IN -->
+  <section id="loginView" class="gate panel hidden">
+    <h2 id="loginTitle">Sign in</h2>
+    <p class="muted" id="loginSub">Use the username and password the organiser gave you.</p>
+    <div class="field hidden" id="nameField"><label for="lName">Your name</label><input type="text" id="lName" autocomplete="name"></div>
+    <div class="field"><label for="lEmail">Username</label><input type="text" id="lEmail" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+    <div class="field"><label for="lPass">Password</label><input type="password" id="lPass" autocomplete="current-password"></div>
+    <div class="err" id="lErr"></div>
+    <div class="row mt"><button class="btn primary" id="lGo">Sign in</button>
+</div>
+    <p class="note">Forgot your password? Ask the organiser to reset it.</p>
+    <p class="note"><span id="lSwitchText">New teacher?</span> <button class="linkbtn" id="lSwitch">Create an account</button></p>
+  </section>
+
+  <!-- NO ROLE -->
+  <section id="gateView" class="gate panel hidden">
+    <h2>You don’t have a role yet</h2>
+    <p class="muted">Ask the organiser to give you a role, or request one here.</p>
+    <div class="field"><label for="reqRole">Role you need</label>
+      <select id="reqRole"><option value="registration">Registration desk</option><option value="monitor">Committee monitor</option><option value="viewer">Attendance viewer</option></select></div>
+    <div class="row mt"><button class="btn primary" id="reqBtn">Request access</button></div>
+    <p class="note" id="reqStatus"></p>
+  </section>
+
+  <!-- SCAN -->
+  <section id="scanView" class="hidden">
+    <div class="grid">
+      <div class="panel">
+        <div id="roomBox" class="room hidden">
+          <label for="room">Room</label>
+          <select id="room"><option value="">Choose the committee you’re checking</option></select>
+        </div>
+        <div class="cam">
+          <video id="video" playsinline muted></video>
+          <div class="reticle hidden" id="reticle"></div>
+          <div class="idle" id="camIdle">
+            <div id="camMsg">Point the camera at a delegate’s badge.</div>
+            <button class="btn primary" id="startCam">Start camera</button>
+          </div>
+        </div>
+        <div class="row mt">
+          <button class="btn hidden" id="stopCam">Stop camera</button>
+          <label class="btn" for="photo">Scan from a photo</label>
+          <input type="file" id="photo" accept="image/*" capture="environment" class="hidden">
+        </div>
+        <div class="mt">
+          <input type="search" id="search" placeholder="Lost badge? Search by name, country or badge ID" autocomplete="off">
+          <div class="results" id="results"></div>
+        </div>
+      </div>
+      <div>
+        <div id="verdict" class="verdict empty"></div>
+        <div class="panel mt">
+          <h2>Your recent scans</h2>
+          <ul class="feed" id="feed"><li class="muted">Nothing scanned yet on this device.</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashView" class="hidden">
+    <div class="row" style="margin-top:18px">
+      <label for="dashDate" class="muted">Day</label>
+      <input type="date" id="dashDate">
+      <span style="flex:1"></span>
+      <button class="btn" id="exportAtt">Download attendance (CSV)</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+      <div class="panel">
+        <h2>By committee</h2>
+        <div class="tbl-wrap"><table id="cmTable"></table></div>
+        <p class="note">Select a committee to see who hasn’t registered.</p>
+      </div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between"><h2 id="listTitle" style="margin:0">Not yet registered</h2>
+          <select id="listMode"><option value="missing">Not yet registered</option><option value="present">Registered</option></select></div>
+        <div class="tbl-wrap mt"><table id="personTable"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ALERTS -->
+  <section id="alertsView" class="hidden">
+    <div class="row" style="margin-top:18px">
+      <label for="alertDate" class="muted">Day</label>
+      <input type="date" id="alertDate">
+      <select id="alertType">
+        <option value="">All alert types</option>
+        <option value="duplicate">Second use of a code</option>
+        <option value="forged">Invalid or altered code</option>
+        <option value="wrong_committee">Wrong committee</option>
+        <option value="not_registered">In committee, not registered</option>
+        <option value="unpaid">Payment outstanding</option>
+      </select>
+      <span style="flex:1"></span>
+      <button class="btn" id="exportAlerts">Download alerts (CSV)</button>
+    </div>
+    <div class="stats" id="alertStats"></div>
+    <div class="panel"><div class="tbl-wrap"><table id="alertTable"></table></div></div>
+    <div class="panel mt"><h2>Spot checks</h2><div class="tbl-wrap"><table id="spotTable"></table></div></div>
+  </section>
+
+  <!-- MANAGE -->
+  <section id="manageView" class="hidden">
+    <div class="roles-key">
+      <div><b>Registration desk</b>Scans badges for daily registration only.</div>
+      <div><b>Committee monitor</b>Runs spot checks in committee rooms only.</div>
+      <div><b>Attendance viewer</b>Sees attendance and alerts, downloads reports. Can’t scan.</div>
+      <div><b>Organiser</b>Everything, including roles, the roster and undoing check-ins.</div>
+    </div>
+    <div class="grid">
+      <div>
+        <div class="panel">
+          <h2>Access requests</h2>
+          <div class="tbl-wrap"><table id="reqTable"></table></div>
+        </div>
+        <div class="panel mt">
+          <h2>Add a teacher</h2>
+          <div class="field"><label for="nName">Name</label><input type="text" id="nName"></div>
+          <div class="field"><label for="nEmail">Username</label><input type="text" id="nEmail" placeholder="e.g. desk1 or s.ahmed" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+          <div class="field"><label for="nPass">Password (8+ characters)</label><div class="row" style="flex-wrap:nowrap"><input type="text" id="nPass" style="flex:1;min-width:0" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="btn small" id="nGen" type="button">Generate</button></div></div>
+          <div class="field"><label for="nRole">Role</label><select id="nRole"><option value="registration">Registration desk</option><option value="monitor">Committee monitor</option><option value="viewer">Attendance viewer</option><option value="organiser">Organiser</option></select></div>
+          <div class="err" id="nErr"></div>
+          <div class="row mt"><button class="btn primary" id="nGo">Create account</button></div>
+          <div id="nDone" class="hidden" style="margin-top:12px;padding:10px 12px;border:1px solid var(--ok);border-radius:8px;background:var(--ok-soft)"><div style="font-weight:700" id="nDoneTitle"></div><div style="font-family:ui-monospace,Menlo,Consolas,monospace;margin-top:4px;white-space:pre-line" id="nDoneText"></div><button class="btn small mt" id="nCopy" type="button">Copy login details</button></div>
+          <p class="note">Usernames use letters, numbers, dots, dashes or underscores (3–30 characters). To reset a forgotten password, see the README.</p>
+        </div>
+        <div class="panel mt">
+          <h2>Delegate roster</h2>
+          <p id="rosterInfo" class="muted"></p>
+          <label class="btn" for="rosterFile">Upload delegates.json</label>
+          <input type="file" id="rosterFile" accept=".json,application/json" class="hidden">
+          <p class="note">Uploading replaces the roster. Badge IDs and security codes must match the printed badges.</p>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Teachers with a role</h2>
+        <div class="tbl-wrap"><table id="roleTable"></table></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dayKey = d => { const x=d||new Date(); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
+const hhmm = ms => ms ? new Date(ms).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '';
+const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+const lsSet = (k,v) => { try { localStorage.setItem(k,v); } catch(e){} };
+const PREFIX='JKSMUN15';
+const ROLES = {
+  registration:{label:'Registration desk', tabs:['register']},
+  monitor:{label:'Committee monitor', tabs:['spot']},
+  viewer:{label:'Attendance viewer', tabs:['dash','alerts']},
+  organiser:{label:'Organiser', tabs:['register','spot','dash','alerts','manage']}
+};
+
+if(FIREBASE_CONFIG.apiKey.startsWith('PASTE')){
+  document.querySelector('.wrap').innerHTML='<div class="gate panel"><h2>Almost there</h2><p class="muted">Paste your Firebase config into index.html (the FIREBASE_CONFIG block near the top), then commit and reload. See README step 3.</p></div>';
+  return;
+}
+if(!window.firebase){ $('conn').classList.remove('hidden'); $('conn').classList.add('bad'); $('conn').textContent='Couldn’t load the sign-in service. Check the internet connection and reload.'; return; }
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth=firebase.auth(), db=firebase.firestore();
+
+const S = { uid:null, name:'', email:'', role:null, tab:null, today:dayKey(),
+  people:[], P:new Map(), CM:{}, committees:[], rosterAt:null,
+  checkins:new Map(), alerts:[], spots:[], roles:[], requests:[],
+  dashDate:null, dashCheckins:null, alertDate:null, histAlerts:null, histSpots:null, focusCm:null,
+  myFeed:[], unsub:[] };
+$('today').textContent = new Date().toLocaleDateString([], {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+$('dashDate').value=S.today; $('alertDate').value=S.today;
+
+function setConn(kind,msg){ const b=$('conn'); if(!msg){ b.classList.add('hidden'); return; } b.className='banner'+(kind==='bad'?' bad':''); b.textContent=msg; }
+function show(id){ ['loginView','gateView','scanView','dashView','alertsView','manageView'].forEach(v=>$(v).classList.toggle('hidden', v!==id)); }
+const cmName = c => c||'';
+
+/* ---------- usernames ---------- */
+// Firebase sign-in needs an email-shaped login, so each username gets a hidden ending.
+// No email is ever sent to it.
+const USER_DOMAIN='jksmun.local';
+const UNAME_RE=/^[a-z0-9][a-z0-9._-]{2,29}$/;
+function toLogin(u){
+  u=String(u||'').trim().toLowerCase();
+  if(u.includes('@')) return u;               // an account made with a real email still works
+  return u+'@'+USER_DOMAIN;
+}
+function showUser(e){ e=String(e||''); const suf='@'+USER_DOMAIN; return e.toLowerCase().endsWith(suf)?e.slice(0,-suf.length):e; }
+function genPassword(){
+  const A='abcdefghjkmnpqrstuvwxyz', D='23456789'; const pick=s=>s[crypto.getRandomValues(new Uint32Array(1))[0]%s.length];
+  let p=''; for(let i=0;i<4;i++) p+=pick(A); p+='-'; for(let i=0;i<4;i++) p+=pick(D); return p;   // e.g. kmrt-4827
+}
+
+/* ---------- auth ---------- */
+let signupMode=false;
+$('lSwitch').onclick=()=>{ signupMode=!signupMode;
+  $('nameField').classList.toggle('hidden',!signupMode);
+  $('loginTitle').textContent=signupMode?'Create an account':'Sign in';
+  $('loginSub').textContent=signupMode?'After creating your account, request a role. The organiser approves it.':'Use the username and password the organiser gave you.';
+  $('lGo').textContent=signupMode?'Create account':'Sign in';
+  $('lSwitchText').textContent=signupMode?'Already have an account?':'New teacher?';
+  $('lSwitch').textContent=signupMode?'Sign in':'Create an account';
+  $('lErr').textContent=''; };
+const authMsg = e => ({'auth/invalid-credential':'That username and password don’t match.','auth/wrong-password':'That username and password don’t match.','auth/user-not-found':'No account uses that username.','auth/email-already-in-use':'That username is already taken. Sign in instead, or pick another.','auth/weak-password':'Use a password of at least 8 characters.','auth/invalid-email':'Usernames use letters, numbers, dots, dashes or underscores (3–30 characters).','auth/too-many-requests':'Too many attempts. Wait a minute and try again.','auth/network-request-failed':'No internet connection.'}[e&&e.code] || (e&&e.message) || 'Something went wrong.');
+$('lGo').onclick=async()=>{
+  const raw=$('lEmail').value.trim(), pw=$('lPass').value;
+  $('lErr').textContent='';
+  if(!raw){ $('lErr').textContent='Enter your username.'; return; }
+  if(!raw.includes('@') && !UNAME_RE.test(raw.toLowerCase())){ $('lErr').textContent='Usernames use letters, numbers, dots, dashes or underscores (3–30 characters).'; return; }
+  const email=toLogin(raw);
+  try{
+    if(signupMode){
+      if(!$('lName').value.trim()){ $('lErr').textContent='Enter your name.'; return; }
+      if(pw.length<8){ $('lErr').textContent='Use a password of at least 8 characters.'; return; }
+      const c=await auth.createUserWithEmailAndPassword(email,pw);
+      await c.user.updateProfile({displayName:$('lName').value.trim()});
+      S.name=$('lName').value.trim();
+    } else await auth.signInWithEmailAndPassword(email,pw);
+  }catch(e){ $('lErr').textContent=authMsg(e); }
+};
+$('lPass').addEventListener('keydown',e=>{ if(e.key==='Enter') $('lGo').click(); });
+$('signOut').onclick=()=>auth.signOut();
+
+auth.onAuthStateChanged(async user=>{
+  S.unsub.forEach(f=>{try{f()}catch(e){}}); S.unsub=[];
+  stopCam();
+  if(!user){ S.uid=null; S.role=null; $('whoBox').classList.add('hidden'); hideTabs(); setConn(); show('loginView'); return; }
+  S.role=undefined;
+  S.uid=user.uid; S.email=user.email; S.name=user.displayName||S.name||showUser(user.email);
+  $('me').textContent=S.name; $('whoBox').classList.remove('hidden');
+  setConn('warn','Checking your access…');
+  S.unsub.push(db.doc('roles/'+user.uid).onSnapshot(snap=>{
+    const d=snap.exists?snap.data():null;
+    if(d&&d.name){ S.name=d.name; $('me').textContent=d.name; }
+    setRole(d&&ROLES[d.role]?d.role:null);
+  }, ()=>{ setConn('bad','Couldn’t check your access. Reload the page.'); }));
+});
+function hideTabs(){ document.querySelectorAll('#tabs button').forEach(b=>b.classList.add('hidden')); }
+
+async function setRole(role){
+  const changed=role!==S.role; S.role=role;
+  $('roleChip').textContent=role?ROLES[role].label:'';
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('hidden', !allowed(b.dataset.tab)));
+  if(!changed) return;
+  S.unsub.slice(1).forEach(f=>{try{f()}catch(e){}}); S.unsub=S.unsub.slice(0,1);
+  if(!role){
+    setConn(); show('gateView'); S.tab=null;
+    S.unsub.push(db.doc('requests/'+S.uid).onSnapshot(s=>{ $('reqStatus').textContent = s.exists ? 'Request sent at '+hhmm(s.data().at)+'. You’ll get access as soon as the organiser approves it.' : ''; }, ()=>{}));
+    return;
+  }
+  setConn('warn','Loading the roster…');
+  await loadRoster();
+  subscribe();
+  setTab(ROLES[role].tabs[0]);
+}
+function allowed(t){ return !!(S.role && ROLES[S.role].tabs.includes(t)); }
+
+$('reqBtn').onclick=async()=>{
+  try{ await db.doc('requests/'+S.uid).set({uid:S.uid, name:S.name, email:S.email, wants:$('reqRole').value, at:Date.now()}); }
+  catch(e){ $('reqStatus').textContent='The request couldn’t be sent. Ask the organiser to add you.'; }
+};
+
+/* ---------- roster ---------- */
+async function loadRoster(){
+  try{
+    const snap=await db.doc('config/roster').get();
+    applyRoster(snap.exists?snap.data():null);
+  }catch(e){ applyRoster(null); }
+}
+function applyRoster(d){
+  S.people=(d&&d.people)||[]; S.committees=(d&&d.committees)||[]; S.rosterAt=d&&d.updatedAt;
+  S.P=new Map(S.people.map(p=>[p.id,p])); S.CM=Object.fromEntries(S.committees.map(c=>[c.code,c]));
+  const sel=$('room'); sel.length=1;
+  S.committees.filter(c=>!c.staff).forEach(c=>{ const o=document.createElement('option'); o.value=c.code; o.textContent=c.code+' – '+c.name; sel.appendChild(o); });
+  sel.value=lsGet('jks-room')||'';
+  $('rosterInfo').textContent = S.people.length ? S.people.length+' people in '+S.committees.length+' committees'+(S.rosterAt?', uploaded '+new Date(S.rosterAt).toLocaleString():'')+'.' : 'No roster uploaded yet.';
+  if(!S.people.length) setConn('bad', S.role==='organiser' ? 'No delegate roster yet. Upload delegates.json on the Manage access tab.' : 'The delegate roster hasn’t been uploaded yet. Tell the organiser.');
+  else setConn();
+}
+$('room').addEventListener('change',()=>lsSet('jks-room',$('room').value));
+$('rosterFile').addEventListener('change', async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(!Array.isArray(d.people)||!Array.isArray(d.committees)) throw new Error('This file isn’t a JKSMUN roster.');
+    if(!confirm('Replace the roster with '+d.people.length+' people from this file?')) return;
+    const doc={people:d.people, committees:d.committees, updatedAt:Date.now()};
+    await db.doc('config/roster').set(doc); applyRoster(doc); alert('Roster uploaded: '+d.people.length+' people.');
+  }catch(err){ alert('Upload failed: '+(err.message||err)); }
+});
+
+/* ---------- subscriptions ---------- */
+function subscribe(){
+  const r=S.role;
+  if(r==='viewer'||r==='organiser'){
+    S.unsub.push(db.collection('checkins').where('day','==',S.today).onSnapshot(s=>{ S.checkins=new Map(s.docs.map(d=>[d.data().pid,d.data()])); renderIfVisible(); }, liveErr));
+    S.unsub.push(db.collection('alerts').where('day','==',S.today).onSnapshot(s=>{ S.alerts=s.docs.map(d=>d.data()); renderIfVisible(); }, liveErr));
+    S.unsub.push(db.collection('spotchecks').where('day','==',S.today).onSnapshot(s=>{ S.spots=s.docs.map(d=>d.data()); renderIfVisible(); }, liveErr));
+  }
+  if(r==='organiser'){
+    S.unsub.push(db.collection('roles').onSnapshot(s=>{ S.roles=s.docs.map(d=>Object.assign({uid:d.id},d.data())); renderIfVisible(); }, ()=>{}));
+    S.unsub.push(db.collection('requests').onSnapshot(s=>{ S.requests=s.docs.map(d=>d.data()); renderIfVisible(); }, ()=>{}));
+  }
+}
+function liveErr(){ setConn('bad','Live updates stopped. Reload the page to reconnect.'); }
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+function setTab(t){
+  if(!allowed(t)) return;
+  if(S.tab!==t && (t!=='register'&&t!=='spot')) stopCam();
+  S.tab=t;
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.tab===t)));
+  show(t==='register'||t==='spot' ? 'scanView' : t==='dash' ? 'dashView' : t==='alerts' ? 'alertsView' : 'manageView');
+  $('roomBox').classList.toggle('hidden', t!=='spot');
+  $('search').placeholder = t==='spot' ? 'Check a delegate by name, country or badge ID' : 'Lost badge? Search by name, country or badge ID';
+  clearVerdict(); renderSearch(); renderIfVisible();
+}
+function renderIfVisible(){ if(S.tab==='dash') renderDash(); if(S.tab==='alerts') renderAlerts(); if(S.tab==='manage') renderManage(); updateAlertPill(); }
+
+/* ---------- feedback ---------- */
+let actx=null;
+function beep(kind){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const seq = kind==='ok' ? [[880,.09],[1320,.12]] : kind==='warn' ? [[520,.18]] : [[220,.16],[0,.06],[220,.22]];
+    let t=actx.currentTime;
+    seq.forEach(([f,d])=>{ if(f){ const o=actx.createOscillator(), g=actx.createGain(); o.type= kind==='bad'?'square':'sine'; o.frequency.value=f; g.gain.setValueAtTime(.12,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(actx.destination); o.start(t); o.stop(t+d);} t+=d; });
+  }catch(e){}
+  try{ navigator.vibrate && navigator.vibrate(kind==='ok'?60:[120,60,120]); }catch(e){}
+}
+function clearVerdict(){ const v=$('verdict'); v.className='verdict empty'; v.innerHTML='<div>'+(S.tab==='spot'?'Choose the room, then scan a delegate’s badge.':'Scan a badge to see the result here.')+'</div>'; }
+function showVerdict(kind, head, p, detail, actions){
+  const v=$('verdict'); v.className='verdict '+kind+' flash';
+  let h='<div class="head">'+esc(head)+'</div>';
+  if(p){ h+='<div class="name">'+esc(p.n)+'</div><div class="meta">'+esc(p.role==='Delegate'?p.d:p.role)+', '+esc(p.cm)+(p.gr?', '+esc(p.gr):'')+'</div><div class="meta">Badge '+esc(p.id)+'</div>'; }
+  if(detail) h+='<div class="detail">'+esc(detail)+'</div>';
+  v.innerHTML=h;
+  if(actions){ const r=document.createElement('div'); r.className='row mt'; actions.forEach(a=>{ const b=document.createElement('button'); b.className='btn '+(a.cls||''); b.textContent=a.label; b.onclick=a.fn; r.appendChild(b); }); v.appendChild(r); }
+  beep(kind);
+}
+function pushFeed(kind, text){
+  S.myFeed.unshift({kind,text,at:Date.now()}); S.myFeed=S.myFeed.slice(0,12);
+  $('feed').innerHTML = S.myFeed.map(f=>'<li><span class="dot '+f.kind+'"></span><span>'+esc(f.text)+'</span><span class="time">'+hhmm(f.at)+'</span></li>').join('');
+}
+function writeErr(e){
+  const c=e&&e.code;
+  if(c==='permission-denied') return 'Your role can’t record this. Ask the organiser.';
+  if(c==='unavailable') return 'No connection. Check the Wi-Fi or mobile data and scan again.';
+  return 'Couldn’t save. Scan again.';
+}
+
+/* ---------- decoding ---------- */
+function parse(text){
+  const parts=String(text).trim().split('|');
+  if(parts.length!==3 || parts[0]!==PREFIX) return {kind:'foreign', raw:text};
+  const p=S.P.get(parts[1]);
+  if(!p) return {kind:'unknown', raw:text};
+  if(p.t!==parts[2]) return {kind:'forged', p, raw:text};
+  return {kind:'valid', p};
+}
+let last={text:'',at:0}, busy=false;
+async function onDecoded(text, method){
+  const now=Date.now();
+  if(busy) return;
+  if(text===last.text && now-last.at<8000) return;
+  last={text,at:now}; busy=true;
+  try{
+    if(!S.people.length){ showVerdict('bad','No roster loaded',null,'The organiser needs to upload the delegate roster first.'); return; }
+    const r=parse(text);
+    if(S.tab==='spot'&&allowed('spot')) await spotCheck(r, method);
+    else if(S.tab==='register'&&allowed('register')) await register(r, method);
+  } finally { setTimeout(()=>{busy=false;},900); }
+}
+async function logAlert(type, p, extra){
+  try{ await db.collection('alerts').add(Object.assign({type, pid:p?p.id:null, cm:p?p.cm:null, day:S.today, at:Date.now(), by:S.uid, byName:S.name}, extra||{})); }catch(e){}
+}
+
+/* ---------- registration ---------- */
+async function register(r, method){
+  S.today=dayKey();
+  if(r.kind==='foreign'){ showVerdict('bad','Not a JKSMUN badge',null,'This QR code wasn’t issued for JKSMUN XV.'); pushFeed('bad','Unrecognised QR code'); return; }
+  if(r.kind!=='valid'){
+    showVerdict('bad','Invalid code', r.p||null, r.kind==='forged'?'The badge ID exists but its security code doesn’t match. This badge may be a copy or edited. Keep the badge and send the delegate to the secretariat.':'This badge ID isn’t on the allocation list.');
+    pushFeed('bad','Invalid code'+(r.p?' for '+r.p.n:''));
+    logAlert('forged', r.p||null, {raw:String(r.raw).slice(0,120), mode:'register'}); return;
+  }
+  const p=r.p;
+  if(!p.paid){
+    // check first so a second scan of an unpaid badge still shows as duplicate
+    try{ const ex=await db.doc('checkins/'+S.today+'_'+p.id).get(); if(ex.exists) return duplicate(p, ex.data(), method); }catch(e){}
+    showVerdict('warn','Payment outstanding', p, 'The allocation list shows this delegate hasn’t paid. Refer to the secretariat before admitting.', [
+      {label:'Admit anyway', cls:'primary', fn:()=>claim(p, method, 'Admitted with payment outstanding')},
+      {label:'Don’t admit', fn:()=>{ clearVerdict(); pushFeed('warn',p.n+' sent to secretariat (payment)'); }}
+    ]);
+    logAlert('unpaid', p, {mode:'register'}); return;
+  }
+  await claim(p, method, '');
+}
+async function claim(p, method, note){
+  const ref=db.doc('checkins/'+S.today+'_'+p.id);
+  const rec={pid:p.id, cm:p.cm, day:S.today, at:Date.now(), by:S.uid, byName:S.name, method, note:note||''};
+  try{
+    const prev = await db.runTransaction(async tx=>{
+      const s=await tx.get(ref);
+      if(s.exists) return s.data();
+      tx.set(ref, rec); return null;
+    });
+    if(prev) return duplicate(p, prev, method);
+    showVerdict(note?'warn':'ok','Registered', p, (method==='manual'?'Checked in by name search. ':'')+(note?note+'. ':'')+'Registered for '+new Date().toLocaleDateString([], {weekday:'long'})+'.');
+    pushFeed(note?'warn':'ok', p.n+' registered'+(method==='manual'?' (by search)':''));
+  }catch(e){ showVerdict('bad','Not saved', p, writeErr(e)); }
+}
+function duplicate(p, first, method){
+  const by = first.by===S.uid ? 'you' : (first.byName||'another teacher');
+  showVerdict('bad','Already used today', p, 'First registered at '+hhmm(first.at)+' by '+by+'. Check the delegate’s identity before letting them in.');
+  pushFeed('bad','Second use of '+p.n+'’s code');
+  logAlert('duplicate', p, {firstAt:first.at||null, firstByName:first.byName||'', method, mode:'register'});
+}
+
+/* ---------- spot check ---------- */
+async function spotCheck(r, method){
+  S.today=dayKey();
+  const room=$('room').value;
+  if(!room){ showVerdict('warn','Choose the room first',null,'Pick the committee you’re standing in, then scan again.'); last.text=''; return; }
+  if(r.kind!=='valid'){
+    showVerdict('bad','Invalid code', r.p||null, r.kind==='foreign'?'This QR code wasn’t issued for JKSMUN XV.':'This badge doesn’t match the allocation list. Keep the badge and send the delegate to the secretariat.');
+    pushFeed('bad','Invalid code in '+room);
+    logAlert('forged', r.p||null, {raw:String(r.raw).slice(0,120), mode:'spot', room}); saveSpot(r.p||null, room, 'invalid', method); return;
+  }
+  const p=r.p; let reg=null;
+  try{ const s=await db.doc('checkins/'+S.today+'_'+p.id).get(); reg=s.exists?s.data():null; }
+  catch(e){ showVerdict('bad','Couldn’t check', p, writeErr(e)); return; }
+  let result;
+  if(p.staff && reg){
+    result='eligible';
+    showVerdict('ok','Staff member', p, p.cm+' staff, allowed in all rooms. Registered at '+hhmm(reg.at)+'.');
+    pushFeed('ok',p.n+' (staff) in '+room);
+  } else if(p.staff){
+    result='not_registered';
+    showVerdict('warn','Staff, not registered today', p, 'Allowed in all rooms, but no check-in recorded today. Send them to registration.');
+    pushFeed('warn',p.n+' (staff) not registered today');
+    logAlert('not_registered', p, {room, mode:'spot'});
+  } else if(p.cm!==room){
+    result='wrong_committee';
+    showVerdict('bad','Wrong committee', p, 'Allocated to '+p.cm+', not '+room+'.'+(reg?'':' Also not registered today.'));
+    pushFeed('bad',p.n+' found in '+room+' (allocated '+p.cm+')');
+    logAlert('wrong_committee', p, {room, registered:!!reg, mode:'spot'});
+  } else if(!reg){
+    result='not_registered';
+    showVerdict('warn','In the right room, not registered', p, 'No check-in recorded today. Send the delegate to registration.');
+    pushFeed('warn',p.n+' not registered today');
+    logAlert('not_registered', p, {room, mode:'spot'});
+  } else {
+    result='eligible';
+    showVerdict('ok','Eligible', p, 'Allocated to this committee. Registered at '+hhmm(reg.at)+'.');
+    pushFeed('ok',p.n+' eligible in '+room);
+  }
+  saveSpot(p, room, result, method);
+}
+function saveSpot(p, room, result, method){
+  db.collection('spotchecks').add({pid:p?p.id:null, room, result, method, day:S.today, at:Date.now(), by:S.uid, byName:S.name}).catch(()=>{});
+}
+
+/* ---------- camera ---------- */
+let stream=null, raf=null, lastTick=0;
+const video=$('video'), cv=document.createElement('canvas'), cx=cv.getContext('2d',{willReadFrequently:true});
+$('startCam').onclick=startCam; $('stopCam').onclick=stopCam;
+async function startCam(){
+  try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)(); actx.resume && actx.resume(); }catch(e){}
+  if(!window.jsQR){ $('camMsg').textContent='The scanner didn’t load. Use “Scan from a photo” or search by name.'; return; }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});
+    video.srcObject=stream; await video.play();
+    $('camIdle').classList.add('hidden'); $('reticle').classList.remove('hidden'); $('stopCam').classList.remove('hidden');
+    tick();
+  }catch(e){ $('camMsg').textContent='The camera isn’t available ('+(e&&e.name||'blocked')+'). Allow camera access for this site, or use “Scan from a photo”.'; }
+}
+function stopCam(){
+  if(raf) cancelAnimationFrame(raf); raf=null;
+  if(stream) stream.getTracks().forEach(t=>t.stop()); stream=null;
+  $('camIdle').classList.remove('hidden'); $('reticle').classList.add('hidden'); $('stopCam').classList.add('hidden');
+}
+function tick(t){
+  raf=requestAnimationFrame(tick);
+  if(!t || t-lastTick<120 || video.readyState<2) return; lastTick=t;
+  const w=video.videoWidth, h=video.videoHeight; if(!w) return;
+  const s=Math.min(1,800/Math.max(w,h)); cv.width=Math.round(w*s); cv.height=Math.round(h*s);
+  cx.drawImage(video,0,0,cv.width,cv.height);
+  const img=cx.getImageData(0,0,cv.width,cv.height);
+  const code=jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'});
+  if(code&&code.data) onDecoded(code.data,'qr');
+}
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&stream) stopCam(); });
+$('photo').addEventListener('change', async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f) return;
+  if(!window.jsQR){ showVerdict('bad','Scanner unavailable',null,'Search by name instead.'); return; }
+  try{
+    const bmp=await createImageBitmap(f);
+    const s=Math.min(1,1400/Math.max(bmp.width,bmp.height)); cv.width=Math.round(bmp.width*s); cv.height=Math.round(bmp.height*s);
+    cx.drawImage(bmp,0,0,cv.width,cv.height);
+    const img=cx.getImageData(0,0,cv.width,cv.height);
+    const code=jsQR(img.data,img.width,img.height,{inversionAttempts:'attemptBoth'});
+    last.text=''; busy=false;
+    if(code&&code.data) onDecoded(code.data,'photo'); else showVerdict('warn','No code found',null,'Take the photo closer, with the whole QR code in frame and in focus.');
+  }catch(err){ showVerdict('warn','No code found',null,'That photo couldn’t be read. Try again.'); }
+});
+
+/* ---------- search ---------- */
+$('search').addEventListener('input', renderSearch);
+function renderSearch(){
+  const q=$('search').value.trim().toLowerCase(), box=$('results');
+  if(q.length<2){ box.innerHTML=''; return; }
+  const hits=S.people.filter(p=>(p.n+' '+p.d+' '+p.id+' '+p.cm).toLowerCase().includes(q)).slice(0,25);
+  box.innerHTML = hits.length ? '' : '<div class="res muted">No one matches “'+esc(q)+'”.</div>';
+  hits.forEach(p=>{
+    const d=document.createElement('div'); d.className='res';
+    d.innerHTML='<div class="t"><b>'+esc(p.n)+'</b><span>'+esc(p.role==='Delegate'?p.d:p.role)+', '+esc(p.cm)+', '+esc(p.id)+'</span></div>';
+    const b=document.createElement('button'); b.className='btn small'+(S.tab==='register'?' primary':'');
+    b.textContent=S.tab==='spot'?'Check':'Register';
+    b.onclick=()=>{ last.text=''; busy=false; const r={kind:'valid',p}; if(S.tab==='spot'&&allowed('spot')) spotCheck(r,'manual'); else if(S.tab==='register'&&allowed('register')) register(r,'manual'); };
+    d.appendChild(b); box.appendChild(d);
+  });
+}
+
+/* ---------- attendance ---------- */
+const stat=(v,l,cls)=>'<div class="stat '+(cls||'')+'"><div class="v">'+esc(v)+'</div><div class="l">'+esc(l)+'</div></div>';
+function dashSet(){ return (!S.dashDate||S.dashDate===S.today) ? S.checkins : (S.dashCheckins||new Map()); }
+$('dashDate').addEventListener('change', async ()=>{
+  S.dashDate=$('dashDate').value; S.dashCheckins=null; renderDash();
+  if(S.dashDate!==S.today){ try{ const s=await db.collection('checkins').where('day','==',S.dashDate).get(); S.dashCheckins=new Map(s.docs.map(d=>[d.data().pid,d.data()])); }catch(e){ S.dashCheckins=new Map(); } renderDash(); }
+});
+$('listMode').addEventListener('change', renderDash);
+function renderDash(){
+  const set=dashSet(), loading=S.dashDate&&S.dashDate!==S.today&&!S.dashCheckins;
+  const dels=S.people.filter(p=>p.role==='Delegate'), chairs=S.people.filter(p=>p.role!=='Delegate'&&!p.staff), staff=S.people.filter(p=>p.staff);
+  const regD=dels.filter(p=>set.has(p.id)).length, regC=chairs.filter(p=>set.has(p.id)).length, regS=staff.filter(p=>set.has(p.id)).length;
+  const manual=[...set.values()].filter(c=>c.method==='manual').length;
+  $('stats').innerHTML = loading ? '<span class="muted">Loading that day…</span>' :
+    stat(regD+' / '+dels.length,'Delegates registered')+stat(regC+' / '+chairs.length,'Chairs registered')+stat(regS+' / '+staff.length,'EB and admins registered')+stat(dels.length-regD,'Delegates not yet in')+stat(manual,'Registered by name search');
+  let rows='<tr><th>Committee</th><th class="num">In</th><th class="num">Total</th><th style="width:30%"></th></tr>';
+  S.committees.forEach(c=>{
+    const ppl=S.people.filter(p=>p.cm===c.code), n=ppl.filter(p=>set.has(p.id)).length, pct=ppl.length?Math.round(100*n/ppl.length):0;
+    rows+='<tr class="click" data-cm="'+esc(c.code)+'"'+(S.focusCm===c.code?' style="font-weight:700"':'')+'><td>'+esc(c.code)+'</td><td class="num">'+n+'</td><td class="num">'+ppl.length+'</td><td><div class="bar"><i style="width:'+pct+'%"></i></div></td></tr>';
+  });
+  $('cmTable').innerHTML=rows;
+  $('cmTable').querySelectorAll('tr.click').forEach(tr=>tr.onclick=()=>{ S.focusCm=S.focusCm===tr.dataset.cm?null:tr.dataset.cm; renderDash(); });
+  const mode=$('listMode').value;
+  let list=S.people.filter(p=>(!S.focusCm||p.cm===S.focusCm)&&(mode==='missing'?!set.has(p.id):set.has(p.id)));
+  if(mode==='present') list.sort((a,b)=>set.get(b.id).at-set.get(a.id).at);
+  $('listTitle').textContent=(mode==='missing'?'Not yet registered':'Registered')+(S.focusCm?' in '+S.focusCm:'')+' ('+list.length+')';
+  let pr='<tr><th>Name</th><th>Delegation</th><th>Committee</th>'+(mode==='present'?'<th>Time</th><th>By</th><th></th>':'<th>Note</th>')+'</tr>';
+  list.slice(0,400).forEach(p=>{
+    const c=set.get(p.id);
+    pr+='<tr><td>'+esc(p.n)+'</td><td>'+esc(p.role==='Delegate'?p.d:p.role)+'</td><td>'+esc(p.cm)+'</td>';
+    if(mode==='present') pr+='<td class="num">'+hhmm(c.at)+'</td><td>'+esc(c.by===S.uid?'You':c.byName)+(c.method==='manual'?' <span class="tag warn">search</span>':'')+(c.note?' <span class="tag warn">unpaid</span>':'')+'</td><td>'+(S.role==='organiser'&&(!S.dashDate||S.dashDate===S.today)?'<button class="btn small danger" data-undo="'+esc(p.id)+'">Undo</button>':'')+'</td>';
+    else pr+='<td>'+(p.paid?'':'<span class="tag warn">payment outstanding</span>')+'</td>';
+    pr+='</tr>';
+  });
+  if(!list.length) pr+='<tr><td colspan="6" class="muted">'+(mode==='missing'?'Everyone here has registered.':'No one has registered yet.')+'</td></tr>';
+  $('personTable').innerHTML=pr;
+  $('personTable').querySelectorAll('[data-undo]').forEach(b=>b.onclick=async()=>{
+    const p=S.P.get(b.dataset.undo); if(!confirm('Remove today’s check-in for '+p.n+'?')) return;
+    try{ await db.doc('checkins/'+S.today+'_'+p.id).delete(); }catch(e){ alert(writeErr(e)); }
+  });
+}
+
+/* ---------- alerts ---------- */
+const ALERT_LABEL={duplicate:['Second use of a code','bad'],forged:['Invalid or altered code','bad'],wrong_committee:['Wrong committee','bad'],not_registered:['In committee, not registered','warn'],unpaid:['Payment outstanding','warn']};
+function updateAlertPill(){ const n=S.alerts.filter(a=>['duplicate','forged','wrong_committee'].includes(a.type)).length; $('alertCount').textContent=n; $('alertCount').classList.toggle('hidden',!n); }
+$('alertType').addEventListener('change', renderAlerts);
+$('alertDate').addEventListener('change', async ()=>{
+  S.alertDate=$('alertDate').value; S.histAlerts=null; S.histSpots=null; renderAlerts();
+  if(S.alertDate!==S.today){ try{ const [a,s]=await Promise.all([db.collection('alerts').where('day','==',S.alertDate).get(), db.collection('spotchecks').where('day','==',S.alertDate).get()]); S.histAlerts=a.docs.map(d=>d.data()); S.histSpots=s.docs.map(d=>d.data()); }catch(e){ S.histAlerts=[]; S.histSpots=[]; } renderAlerts(); }
+});
+function alertSet(){ const live=!S.alertDate||S.alertDate===S.today; return {alerts:live?S.alerts:(S.histAlerts||[]), spots:live?S.spots:(S.histSpots||[])}; }
+function renderAlerts(){
+  const {alerts,spots}=alertSet(), type=$('alertType').value, count=t=>alerts.filter(a=>a.type===t).length;
+  $('alertStats').innerHTML=stat(count('duplicate'),'Second uses of a code',count('duplicate')?'bad':'')+stat(count('forged'),'Invalid codes',count('forged')?'bad':'')+stat(count('wrong_committee'),'Wrong committee',count('wrong_committee')?'bad':'')+stat(spots.length,'Spot checks');
+  const list=alerts.filter(a=>!type||a.type===type).sort((a,b)=>b.at-a.at);
+  let h='<tr><th>Time</th><th>Alert</th><th>Delegate</th><th>Details</th><th>Scanned by</th></tr>';
+  list.forEach(a=>{
+    const p=a.pid?S.P.get(a.pid):null, L=ALERT_LABEL[a.type]||[a.type,''];
+    let det='';
+    if(a.type==='duplicate') det='First registered '+hhmm(a.firstAt)+(a.firstByName?' by '+a.firstByName:'');
+    else if(a.type==='wrong_committee') det='Found in '+a.room+', allocated '+a.cm+(a.registered?'':'; not registered');
+    else if(a.type==='not_registered') det='Found in '+a.room;
+    else if(a.type==='forged') det=a.mode==='spot'?'Spot check in '+a.room:'At registration';
+    else if(a.type==='unpaid') det='Shown at registration';
+    h+='<tr><td class="num">'+hhmm(a.at)+'</td><td><span class="tag '+L[1]+'">'+esc(L[0])+'</span></td><td>'+(p?esc(p.n)+'<div class="muted" style="font-size:13px">'+esc(p.role==='Delegate'?p.d:p.role)+', '+esc(p.cm)+'</div>':'<span class="muted">Unknown badge</span>')+'</td><td>'+esc(det)+'</td><td>'+esc(a.by===S.uid?'You':a.byName)+'</td></tr>';
+  });
+  if(!list.length) h+='<tr><td colspan="5" class="muted">No alerts for this day.</td></tr>';
+  $('alertTable').innerHTML=h;
+  const RL={eligible:['Eligible','ok'],wrong_committee:['Wrong committee','bad'],not_registered:['Not registered','warn'],invalid:['Invalid code','bad']};
+  let s='<tr><th>Time</th><th>Room</th><th>Delegate</th><th>Result</th><th>By</th></tr>';
+  spots.slice().sort((a,b)=>b.at-a.at).forEach(x=>{ const p=x.pid?S.P.get(x.pid):null, L=RL[x.result]||[x.result,'']; s+='<tr><td class="num">'+hhmm(x.at)+'</td><td>'+esc(x.room)+'</td><td>'+(p?esc(p.n):'<span class="muted">Unknown</span>')+'</td><td><span class="tag '+L[1]+'">'+esc(L[0])+'</span></td><td>'+esc(x.by===S.uid?'You':x.byName)+'</td></tr>'; });
+  if(!spots.length) s+='<tr><td colspan="5" class="muted">No spot checks for this day.</td></tr>';
+  $('spotTable').innerHTML=s;
+}
+
+/* ---------- exports ---------- */
+const csv=rows=>rows.map(r=>r.map(v=>{ v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(',')).join('\r\n');
+function download(name,text){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv'})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500); }
+$('exportAtt').onclick=()=>{
+  const set=dashSet(), day=S.dashDate||S.today, rows=[['Date','Badge ID','Name','Role','Delegation','Committee','Grade','Status','Time','Registered by','Method','Note']];
+  S.people.forEach(p=>{ const c=set.get(p.id); rows.push([day,p.id,p.n,p.role,p.role==='Delegate'?p.d:'',p.cm,p.gr,c?'Present':'Absent',c?hhmm(c.at):'',c?c.byName:'',c?c.method:'',c?c.note:'']); });
+  download('JKSMUN-attendance-'+day+'.csv', csv(rows));
+};
+$('exportAlerts').onclick=()=>{
+  const {alerts,spots}=alertSet(), day=S.alertDate||S.today, rows=[['Date','Time','Kind','Badge ID','Name','Committee allocated','Room','Detail','Scanned by']];
+  alerts.forEach(a=>{ const p=a.pid?S.P.get(a.pid):null; rows.push([day,hhmm(a.at),(ALERT_LABEL[a.type]||[a.type])[0],a.pid||'',p?p.n:'',p?p.cm:'',a.room||'',a.type==='duplicate'&&a.firstAt?'First registered '+hhmm(a.firstAt):'',a.byName]); });
+  spots.forEach(x=>{ const p=x.pid?S.P.get(x.pid):null; rows.push([day,hhmm(x.at),'Spot check: '+x.result,x.pid||'',p?p.n:'',p?p.cm:'',x.room,'',x.byName]); });
+  download('JKSMUN-alerts-'+day+'.csv', csv(rows));
+};
+
+/* ---------- manage ---------- */
+function roleSelect(cur,onchange,withOrg){
+  const sel=document.createElement('select');
+  const opts=['registration','monitor','viewer'].concat(withOrg?['organiser']:[]);
+  opts.forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=ROLES[k].label; sel.appendChild(o); });
+  sel.value=cur; sel.onchange=()=>onchange(sel.value); return sel;
+}
+async function setUserRole(uid, role, name, email){
+  try{ await db.doc('roles/'+uid).set({role, name:name||'', email:email||''}, {merge:true}); await db.doc('requests/'+uid).delete().catch(()=>{}); }
+  catch(e){ alert(writeErr(e)); }
+}
+function renderManage(){
+  const rt=$('reqTable'); rt.innerHTML='';
+  const hasRole=new Set(S.roles.map(r=>r.uid));
+  const reqs=S.requests.filter(r=>!hasRole.has(r.uid)).sort((a,b)=>a.at-b.at);
+  rt.innerHTML='<tr><th>Teacher</th><th>Role</th><th></th></tr>';
+  reqs.forEach(r=>{
+    const tr=document.createElement('tr'); let chosen=r.wants||'registration';
+    const td1=document.createElement('td'); td1.textContent=r.name||showUser(r.email); const sm=document.createElement('div'); sm.className='muted'; sm.style.fontSize='13px'; sm.textContent=showUser(r.email)+', asked '+hhmm(r.at); td1.appendChild(sm);
+    const td2=document.createElement('td'); td2.appendChild(roleSelect(chosen,v=>{chosen=v;},true));
+    const td3=document.createElement('td'); const ok=document.createElement('button'); ok.className='btn small primary'; ok.textContent='Approve'; ok.onclick=()=>setUserRole(r.uid,chosen,r.name,r.email);
+    const no=document.createElement('button'); no.className='btn small danger'; no.style.marginLeft='6px'; no.textContent='Decline'; no.onclick=()=>db.doc('requests/'+r.uid).delete().catch(e=>alert(writeErr(e)));
+    td3.append(ok,no); tr.append(td1,td2,td3); rt.appendChild(tr);
+  });
+  if(!reqs.length) rt.insertAdjacentHTML('beforeend','<tr><td colspan="3" class="muted">No requests waiting.</td></tr>');
+  const tb=$('roleTable'); tb.innerHTML='<tr><th>Teacher</th><th>Role</th><th></th></tr>';
+  S.roles.slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'')).forEach(r=>{
+    const tr=document.createElement('tr'); const td1=document.createElement('td'); td1.textContent=(r.name||showUser(r.email)||'Unnamed')+(r.uid===S.uid?' (you)':'');
+    const sm=document.createElement('div'); sm.className='muted'; sm.style.fontSize='13px'; sm.textContent=showUser(r.email); td1.appendChild(sm);
+    const td2=document.createElement('td'); const td3=document.createElement('td');
+    if(r.uid===S.uid){ td2.textContent=ROLES[r.role]?ROLES[r.role].label:r.role; }
+    else {
+      td2.appendChild(roleSelect(r.role,v=>setUserRole(r.uid,v,r.name,r.email),true));
+      const rm=document.createElement('button'); rm.className='btn small danger'; rm.textContent='Remove';
+      rm.onclick=()=>{ if(confirm('Remove '+(r.name||showUser(r.email))+'’s role? They’ll lose access.')) db.doc('roles/'+r.uid).delete().catch(e=>alert(writeErr(e))); };
+      td3.appendChild(rm);
+    }
+    tr.append(td1,td2,td3); tb.appendChild(tr);
+  });
+}
+$('nGo').onclick=async()=>{
+  const name=$('nName').value.trim(), uname=$('nEmail').value.trim().toLowerCase(), pw=$('nPass').value, role=$('nRole').value;
+  $('nErr').textContent=''; $('nErr').classList.remove('good'); $('nDone').classList.add('hidden');
+  if(!name||!uname){ $('nErr').textContent='Enter a name and a username.'; return; }
+  if(!uname.includes('@') && !UNAME_RE.test(uname)){ $('nErr').textContent='Usernames use letters, numbers, dots, dashes or underscores (3–30 characters).'; return; }
+  const email=toLogin(uname);
+  if(pw.length<8){ $('nErr').textContent='Use a password of at least 8 characters.'; return; }
+  $('nGo').disabled=true;
+  try{
+    // a second app instance creates the account without signing the organiser out
+    const sec=firebase.apps.find(a=>a.name==='creator')||firebase.initializeApp(FIREBASE_CONFIG,'creator');
+    const c=await sec.auth().createUserWithEmailAndPassword(email,pw);
+    await c.user.updateProfile({displayName:name});
+    const uid=c.user.uid; await sec.auth().signOut();
+    await db.doc('roles/'+uid).set({role,name,email});
+    $('nName').value=''; $('nEmail').value=''; $('nPass').value='';
+    $('nDoneTitle').textContent='Account created for '+name+' ('+ROLES[role].label+')';
+    $('nDoneText').textContent='Page: '+location.href.split('#')[0]+'\nUsername: '+showUser(email)+'\nPassword: '+pw;
+    $('nDone').classList.remove('hidden');
+  }catch(e){
+    $('nErr').textContent = e&&e.code==='auth/email-already-in-use' ? 'That username is already taken. Pick another, or ask the teacher to sign in and tap Request access.' : authMsg(e);
+  } finally { $('nGo').disabled=false; }
+};
+
+$('nGen').onclick=()=>{ $('nPass').value=genPassword(); };
+$('nCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('nDoneTitle').textContent+'\n'+$('nDoneText').textContent); $('nCopy').textContent='Copied'; setTimeout(()=>{$('nCopy').textContent='Copy login details';},1500); }catch(e){ $('nCopy').textContent='Select the text to copy'; } };
+
+setInterval(()=>{ if(S.role && dayKey()!==S.today) setConn('warn','A new day has started. Reload this page to open today’s register.'); },60000);
+})();
+</script>
+</body>
+</html>
