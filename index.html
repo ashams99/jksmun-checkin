@@ -20,10 +20,10 @@
    firestore.rules.
    ============================================================ */
 const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCZq76Lp5yOh4PSF7jwtn-DcKCd-kn-U48",
-  authDomain: "jksmun-checkin.firebaseapp.com",
-  projectId: "jksmun-checkin",
-  appId: "1:1066954024192:web:44d33c6f10306d06beffe5"
+  apiKey: "PASTE_API_KEY",
+  authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
+  projectId: "PASTE_PROJECT_ID",
+  appId: "PASTE_APP_ID"
 };
 </script>
 <style>
@@ -152,6 +152,7 @@ tr.click{cursor:pointer} tr.click:hover td{background:var(--bg)}
 </header>
 
 <div class="wrap">
+  <div class="banner" style="background:var(--teal-soft);color:var(--teal);font-weight:600">JKSMUN XV has ended. Badge scanning is closed; attendance and alerts stay available to view and download.</div>
   <div id="conn" class="banner hidden"></div>
 
   <!-- SIGN IN -->
@@ -412,9 +413,12 @@ async function setRole(role){
   setConn('warn','Loading the roster…');
   await loadRoster();
   subscribe();
-  setTab(ROLES[role].tabs[0]);
+  const open=ROLES[role].tabs.filter(allowed);
+  if(!open.length){ stopCam(); S.tab=null; show('gateView'); document.querySelector('#gateView h2').textContent='JKSMUN XV has ended'; document.querySelector('#gateView p.muted').textContent='Badge scanning is closed. Thank you for helping run the conference.'; ['reqRole','reqBtn','reqStatus'].forEach(id=>{const e=$(id); if(e) (e.closest('.field')||e).classList.add('hidden');}); return; }
+  setTab(open[0]);
 }
-function allowed(t){ return !!(S.role && ROLES[S.role].tabs.includes(t)); }
+const CLOSED = true; // JKSMUN XV has ended: scanning is switched off
+function allowed(t){ if(CLOSED && (t==='register'||t==='spot')) return false; return !!(S.role && ROLES[S.role].tabs.includes(t)); }
 
 $('reqBtn').onclick=async()=>{
   try{ await db.doc('requests/'+S.uid).set({uid:S.uid, name:S.name, email:S.email, wants:$('reqRole').value, at:Date.now()}); }
@@ -522,6 +526,7 @@ function parse(text){
 }
 let last={text:'',at:0}, busy=false;
 async function onDecoded(text, method){
+  if(CLOSED) return;
   const now=Date.now();
   if(busy) return;
   if(text===last.text && now-last.at<8000) return;
